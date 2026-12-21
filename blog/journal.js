@@ -17,6 +17,7 @@ function iris(){
  '<circle r="44" fill="#faf9f4"/><circle r="40" fill="#102c31"/><circle r="10" fill="#ff7240"/><circle r="4" fill="#ffdfaa"/><path d="M-174 -106h14m-7 -7v14M160 106h14m-7 -7v14" stroke="#ba411f" stroke-width="2"/></g>','art')
 }
 function thumb(slug){
+ if(slug==='vectorization')return svg(210,128,'<rect width="210" height="128" fill="#dbe8ed"/>'+seq(4,i=>'<g transform="translate('+(36+i*40)+' 0)" stroke="#214c60" stroke-width="2"><path fill="none" d="M0 32V66L'+(60-i*40)+' 92"/><rect x="-13" y="21" width="26" height="22" rx="4" fill="'+(i===1?'#f67645':'#fffaf1')+'"/><circle cy="62" r="5" fill="#34667a"/></g>')+'<rect x="81" y="89" width="30" height="18" rx="4" fill="#214c60"/>');
  const irisPost=slug==='iris',proof=slug==='synthesis';
  let v='<rect width="210" height="128" fill="'+(irisPost?'#d8e9df':proof?'#e4e3f1':'#f6e2ce')+'"/>';
  if(irisPost)v+=seq(16,i=>'<path d="M'+(22+i*11)+' 28v72" stroke="#2d6661" stroke-dasharray="2 3" opacity=".3"/>')+seq(7,j=>seq(16,i=>'<rect x="'+(19+i*11)+'" y="'+(26+j*11)+'" width="8" height="8" rx="1" fill="'+((i+j*3)%11===6?'#e56538':((i*i+7*j+3*i*j)%13<6?'#225458':'#fffdf4'))+'"/>'));
@@ -57,6 +58,9 @@ function render(){
  ['Checked','Compare two carry circuits','Check all eight inputs and explain the difference in AND calls.','adder'],
  ['Checked','Search for a cheaper expression','Enumerate a small grammar and test every candidate against the majority function.','synthesis'],
  ['In progress','Model private similarity matching','Start with synthetic bits. Next, implement a masked population count in EMP and verify the empty-mask case.','iris'],
+ ['Checked','Vectorize a masked comparison','Compare two GCC builds against a reference implementation. Read the vectorization report.','vectorization'],
+ ['Planned','Prove the chunking lemma','Show in Lean that combining partial counts preserves the answer. Then check the fixed-width threshold rule in Z3.','vectorization'],
+ ['Planned','From circuits to secure computation','Read the garbling papers and their EasyCrypt follow-ups. Specify the permitted output before building the EMP circuit.','vectorization'],
  ['Planned','Verify the implementation','Use Z3 to check the full 16-bit sum. Measure AND count and AND depth separately on the same inputs.'],
  ['Longer term','Prove a rewrite in Lean','Define circuits indexed by input and output width. Prove that replacing the carry circuit preserves the value of every sum bit.']].map(([stage,title,desc,link])=>'<section class="milestone"><div class="step">'+stage+'</div><h2>'+title+'</h2><p>'+desc+(link?' <a href="#'+link+'">Read entry →</a>':'')+'</p></section>').join('')+'</article>'
  }else if(page==='about'){

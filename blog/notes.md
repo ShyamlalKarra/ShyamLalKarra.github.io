@@ -1,5 +1,83 @@
 # Synthesis Notes
 
+## Can a compiler compare 16 iris bits at once?
+2026-12-21 | Compilers | vectorization
+
+A tiny C++ loop, two builds and a question about proof. What does a compiler report tell us, and what would it take to verify a private comparison?
+
+### Start with two counts
+
+In the [iris demo](https://shyamlalkarra.github.io/blog/#iris), the two synthetic strings disagree at positions four and seven, counting from one. With all eight positions visible, the distance is 2/8. Hide position four and it becomes 1/7. Hiding a mismatch changes both the numerator and the denominator.
+
+I want every implementation to return the same pair of counts. This avoids rounding and keeps a useful distinction. A result of (0, 8) means complete agreement. A result of (0, 0) means there was nothing to compare. Only divide when the second count is positive.
+
+### Give the compiler a loop
+
+Each input is an array of bytes containing only 0 or 1. A mask bit is 1 when both templates have a usable bit at that position. The counters are unsigned 64-bit integers.
+
+```cpp
+for (std::size_t i = 0; i < n; ++i) {
+    different += (a[i] ^ b[i]) & mask[i];
+    valid += mask[i];
+}
+```
+
+Imagine splitting the eight positions across two workers. With position four hidden, the first four give (0, 3) and the last four give (1, 4). Adding the pairs gives (1, 7). Averaging the two fractions would give 1/8, the wrong answer.
+
+A vectorizing compiler can use this same idea within a CPU. It processes several positions in parallel lanes and combines partial sums. This pattern is called a reduction. The compiler also has to handle any leftover positions when the length is not a multiple of the vector width.
+
+### Reproduce the experiment
+
+Download [iris.cpp](https://github.com/ShyamlalKarra/ShyamLalKarra.github.io/blob/master/blog/iris.cpp). It includes an independent reference loop that uses conditions and increments. With GCC, compile once with vectorization disabled and once with a report enabled.
+
+```sh
+g++ -std=c++20 -O3 -fno-tree-vectorize iris.cpp -o scalar
+./scalar
+g++ -std=c++20 -O3 -fopt-info-vec-optimized iris.cpp -o vector
+./vector
+```
+
+On x86-64 with GCC 14.2, the report for the comparison loop read `loop vectorized using 16 byte vectors`. Each byte holds one bit in this representation. Both builds passed 3,075 comparisons against the reference, covering lengths 0 through 1,024 with empty, full and pseudorandom masks.
+
+This confirms a compiler transformation on one target. We have no timing result yet. A fair benchmark would time just the comparison and include a packed-bit implementation as another baseline.
+
+On a Mac with Apple Clang, try the [LLVM vectorization diagnostics](https://llvm.org/docs/Vectorizers.html). The compiler may choose another width or leave the loop scalar.
+
+```sh
+clang++ -std=c++20 -O3 -Rpass=loop-vectorize -Rpass-missed=loop-vectorize iris.cpp -o iris
+./iris
+```
+
+### The first theorem to prove
+
+Let C(X) count mismatches and valid positions in a sequence of aligned triples (a, b, mask). For any two chunks X and Y, prove the following equation with componentwise addition.
+
+```text
+C(X ++ Y) = C(X) + C(Y)
+```
+
+Start in Lean with natural numbers. The empty sequence contributes (0, 0). For the inductive step, peel off one triple, apply the induction hypothesis to the tail and regroup the sums by associativity. This also covers an empty final chunk. Connecting the lemma to C++ still requires checking the indexing, input representation and counter bounds.
+
+### What changes in EMP?
+
+The C++ experiment assumes the inputs are available in plaintext. For a private comparison we must first agree what may be revealed. Returning both counts discloses how many positions were visible. If only a match decision is allowed, keep both counts private and reveal a single bit.
+
+For example, accept a distance at most one quarter when at least one position is valid. The circuit can test `valid > 0 AND 4 * different <= valid` with enough extra bits to avoid overflow. At (0, 0) the inequality alone would wrongly accept. That is the first test I would write.
+
+In EMP, compare two ways to sum the bits, a running total and a balanced tree. Measure AND count and AND depth separately. CPU vector width alone predicts neither. Use Z3 to check equivalence at fixed widths before attempting a general proof.
+
+### A reading path from circuits to machine-checked security
+
+1. Start with [A Pragmatic Introduction to Secure Multi-Party Computation](https://securecomputation.org/), sections 3.1, 4.1 and 4.2. Follow the journey of one AND gate from a Boolean formula to a garbled circuit.
+
+2. Read [Foundations of Garbled Circuits](https://eprint.iacr.org/2012/265). Write down what encoding, evaluation and decoding must accomplish. Then ask what an evaluator is allowed to learn.
+
+3. Follow the authors’ [adaptive security paper](https://eprint.iacr.org/2012/564) when input selection can depend on the garbled circuit. Their [fixed-key blockcipher paper](https://www.ieee-security.org/TC/SP2013/papers/4977a478.pdf) takes up implementation efficiency. These are separate questions. Neither is a prerequisite for the counting lemma.
+
+4. Read [Verified Implementations for Secure and Verifiable Computation](https://eprint.iacr.org/2014/456) for the EasyCrypt treatment of garbling. Then read [A Fast and Verified Software Stack for Secure Function Evaluation](https://eprint.iacr.org/2017/821) to see how a verified C-to-circuit compiler and a verified protocol fit together.
+
+The counting lemma says that regrouping the computation preserves its answer. The security proof asks what a participant can learn during the computation. A program that prints both input strings before returning the correct counts would pass every numerical test above.
+
 ## Why does one adder use 32 ANDs and another only 15?
 2026-12-20 | Circuits | adder
 
